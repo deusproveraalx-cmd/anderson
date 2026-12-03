@@ -29,8 +29,14 @@ service cloud.firestore {
 
     function isAdmin() {
       return isVerifiedUser() && (
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
-        request.auth.token.email == 'deusproveraalx@gmail.com'
+        request.auth.token.email == 'deusproveraalx@gmail.com' ||
+        (
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+          (
+            !('ativo' in get(/databases/$(database)/documents/admins/$(request.auth.uid)).data) ||
+            get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.ativo == true
+          )
+        )
       );
     }
 
@@ -137,6 +143,18 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['nome', 'email', 'role', 'ativo', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['nome', 'email', 'role', 'ativo', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.nome is string && data.nome.size() >= 2 && data.nome.size() <= 120
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 160
+        && data.role == 'admin'
+        && data.ativo is bool
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // Storefront public catalog: public read, admin-only write
     match /produtos/{produtoId} {
       allow get: if isValidId(produtoId);
@@ -219,10 +237,30 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(atendenteId);
     }
 
-    // Admin registry: strictly readable only by the admin themselves (no list enumeration)
+    // Full-access admin users registered by the primary or active admin
     match /admins/{adminId} {
-      allow get: if isVerifiedUser() && isValidId(adminId) && request.auth.uid == adminId;
-      allow list, create, update, delete: if false;
+      allow get: if isAdmin() || (isSignedIn() && isValidId(adminId) && request.auth.uid == adminId);
+      allow list: if isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(adminId)
+        && isValidAdminUser(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(adminId)
+        && request.auth.uid != adminId
+        && isValidAdminUser(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['nome', 'ativo', 'updatedAt']);
+
+      allow delete: if isAdmin()
+        && isValidId(adminId)
+        && request.auth.uid != adminId;
     }
   }
 }

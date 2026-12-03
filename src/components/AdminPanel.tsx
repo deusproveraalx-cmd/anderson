@@ -185,12 +185,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
   const [orderActionMessage, setOrderActionMessage] = useState<string | null>(null);
 
-  // Staff (Atendentes) management states (Admin only)
+  // Panel users (Atendentes & Admins) management states (Admin only)
   const [staffList, setStaffList] = useState<StaffUser[]>([]);
+  const [adminList, setAdminList] = useState<StaffUser[]>([]);
   const [isLoadingStaff, setIsLoadingStaff] = useState(true);
   const [staffNome, setStaffNome] = useState('');
   const [staffEmail, setStaffEmail] = useState('');
   const [staffPassword, setStaffPassword] = useState('');
+  const [staffRole, setStaffRole] = useState<'atendente' | 'admin'>('atendente');
   const [showStaffPassword, setShowStaffPassword] = useState(false);
   const [isSavingStaff, setIsSavingStaff] = useState(false);
   const [staffMessage, setStaffMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -491,12 +493,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     return () => unsubscribeOrders();
   }, [user.emailVerified, playOrderBellChime, triggerPrintReceipt]);
 
-  // Real-time onSnapshot listener on Firestore collection 'atendentes' (Admin only)
+  // Real-time onSnapshot listeners on Firestore collections 'atendentes' and 'admins' (Admin only)
   useEffect(() => {
     if (role !== 'admin' || !user.emailVerified) {
       setIsLoadingStaff(false);
       return;
     }
+
+    let loadedStaff = false;
+    let loadedAdmins = false;
+    const finishIfBothLoaded = () => {
+      if (loadedStaff && loadedAdmins) {
+        setIsLoadingStaff(false);
+      }
+    };
 
     const staffQuery = query(collection(db, 'atendentes'), orderBy('createdAt', 'desc'));
     const unsubscribeStaff = onSnapshot(
@@ -514,12 +524,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             id: docSnap.id,
             nome: String(data.nome || 'Atendente'),
             email: String(data.email || ''),
+            role: 'atendente',
             ativo: data.ativo !== false,
             createdAtMs,
           };
         });
         setStaffList(parsedStaff);
-        setIsLoadingStaff(false);
+        loadedStaff = true;
+        finishIfBothLoaded();
       },
       (error) => {
         setIsLoadingStaff(false);
@@ -531,7 +543,45 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       }
     );
 
-    return () => unsubscribeStaff();
+    const adminsQuery = query(collection(db, 'admins'), orderBy('createdAt', 'desc'));
+    const unsubscribeAdmins = onSnapshot(
+      adminsQuery,
+      (snapshot) => {
+        const parsedAdmins: StaffUser[] = snapshot.docs.map((docSnap) => {
+          const data = docSnap.data();
+          const createdAtTimestamp = data.createdAt as { toMillis?: () => number } | undefined;
+          const createdAtMs =
+            createdAtTimestamp && typeof createdAtTimestamp.toMillis === 'function'
+              ? createdAtTimestamp.toMillis()
+              : Date.now();
+
+          return {
+            id: docSnap.id,
+            nome: String(data.nome || String(data.email || 'Administrador').split('@')[0]),
+            email: String(data.email || ''),
+            role: 'admin',
+            ativo: data.ativo !== false,
+            createdAtMs,
+          };
+        });
+        setAdminList(parsedAdmins);
+        loadedAdmins = true;
+        finishIfBothLoaded();
+      },
+      (error) => {
+        setIsLoadingStaff(false);
+        try {
+          handleFirestoreError(error, OperationType.LIST, 'admins');
+        } catch (wrapped) {
+          setFatalError(wrapped as Error);
+        }
+      }
+    );
+
+    return () => {
+      unsubscribeStaff();
+      unsubscribeAdmins();
+    };
   }, [role, user.emailVerified]);
 
   // Ensure default party combos and signature products (COMBO 1-4, Taça Tropical) are synced to Firestore once when verified admin signs in
@@ -597,6 +647,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     throw fatalError;
   }
 
+  const allPanelUsers: StaffUser[] = [...adminList, ...staffList].sort(
+    (a, b) => b.createdAtMs - a.createdAtMs
+  );
   const effectiveImage = compressedBase64 || imageUrlInput.trim() || editingProduct?.image || '';
   const pendingOrders = orders.filter((o) => o.status === 'novo');
   const filteredOrders =
@@ -855,7 +908,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         targetUid = cred.user.uid;
         try {
           await sendEmailVerification(cred.user);
-          verificationNotice = ' Um e-mail de verificação foi enviado para a caixa de entrada da pessoa.';
+          verificationNotice = ' Um e-mail de verificação foi enviado para a caixa de entrada do usuário.';
         } catch {
           // Ignore verification email rate-limits cleanly
         }
@@ -877,7 +930,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               try {
                 await sendEmailVerification(existingCred.user);
                 verificationNotice =
-                  ' Um e-mail de verificação foi enviado para a caixa de entrada da pessoa.';
+                  ' Um e-mail de verificação foi enviado para a caixa de entrada do usuário.';
               } catch {
                 // Ignore rate limit
               }
@@ -895,6 +948,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         } else if (code === 'auth/weak-password') {
           setStaffMessage({ type: 'error', text: 'Escolha uma senha mais forte (mínimo 6 caracteres).' });
           return;
+        } else if (code === 'auth/operation-not-allowed') {
+          setStaffMessage({
+            type: 'error',
+            text: 'Cadastro por E-mail/Senha não está ativado no Firebase Authentication. Ative o provedor E-mail/Senha no Console do Firebase.',
+          });
+          return;
         } else {
           setStaffMessage({
             type: 'error',
@@ -906,19 +965,31 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
       if (!targetUid) return;
 
+      const targetCollection = staffRole === 'admin' ? 'admins' : 'atendentes';
+      const oppositeCollection = staffRole === 'admin' ? 'atendentes' : 'admins';
+
       try {
-        await setDoc(doc(db, 'atendentes', targetUid), {
+        await setDoc(doc(db, targetCollection, targetUid), {
           nome: trimmedNome,
           email: trimmedEmail,
-          role: 'atendente',
+          role: staffRole,
           ativo: true,
           createdBy: user.uid,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
+
+        // Clean up role transition in the opposite collection if moving an existing user
+        if (targetUid !== user.uid) {
+          const oppositeRef = doc(db, oppositeCollection, targetUid);
+          const oppositeSnap = await getDoc(oppositeRef);
+          if (oppositeSnap.exists()) {
+            await deleteDoc(oppositeRef);
+          }
+        }
       } catch (err) {
         try {
-          handleFirestoreError(err, OperationType.CREATE, `atendentes/${targetUid}`);
+          handleFirestoreError(err, OperationType.CREATE, `${targetCollection}/${targetUid}`);
         } catch (wrapped) {
           setFatalError(wrapped as Error);
           return;
@@ -930,7 +1001,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       setStaffPassword('');
       setStaffMessage({
         type: 'success',
-        text: `${trimmedNome} cadastrado com sucesso para acessar o painel de pedidos!${verificationNotice}`,
+        text:
+          staffRole === 'admin'
+            ? `${trimmedNome} cadastrado como Administrador (acesso completo ao painel)!${verificationNotice}`
+            : `${trimmedNome} cadastrado como Atendente (acesso ao painel de pedidos)!${verificationNotice}`,
       });
     } finally {
       await signOut(secondaryAuth).catch(() => undefined);
@@ -940,10 +1014,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   const handleToggleStaffActive = async (staff: StaffUser) => {
     if (role !== 'admin') return;
-    setTogglingStaffId(staff.id);
+    if (staff.id === user.uid) {
+      setStaffMessage({
+        type: 'error',
+        text: 'Você não pode desativar o seu próprio acesso enquanto estiver conectado.',
+      });
+      return;
+    }
+
+    const targetCollection = staff.role === 'admin' ? 'admins' : 'atendentes';
+    setTogglingStaffId(`${staff.role}:${staff.id}`);
     setStaffMessage(null);
     try {
-      await updateDoc(doc(db, 'atendentes', staff.id), {
+      await updateDoc(doc(db, targetCollection, staff.id), {
         ativo: !staff.ativo,
         updatedAt: serverTimestamp(),
       });
@@ -955,7 +1038,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       });
     } catch (err) {
       try {
-        handleFirestoreError(err, OperationType.UPDATE, `atendentes/${staff.id}`);
+        handleFirestoreError(err, OperationType.UPDATE, `${targetCollection}/${staff.id}`);
       } catch (wrapped) {
         setFatalError(wrapped as Error);
       }
@@ -966,11 +1049,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   const handleDeleteStaff = async (staff: StaffUser) => {
     if (role !== 'admin') return;
+    if (staff.id === user.uid) {
+      setStaffMessage({
+        type: 'error',
+        text: 'Você não pode remover o seu próprio usuário enquanto estiver conectado.',
+      });
+      setConfirmDeleteStaffId(null);
+      return;
+    }
+
+    const targetCollection = staff.role === 'admin' ? 'admins' : 'atendentes';
     try {
-      await deleteDoc(doc(db, 'atendentes', staff.id));
+      await deleteDoc(doc(db, targetCollection, staff.id));
     } catch (err) {
       try {
-        handleFirestoreError(err, OperationType.DELETE, `atendentes/${staff.id}`);
+        handleFirestoreError(err, OperationType.DELETE, `${targetCollection}/${staff.id}`);
       } catch (wrapped) {
         setFatalError(wrapped as Error);
         return;
@@ -979,7 +1072,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setConfirmDeleteStaffId(null);
     setStaffMessage({
       type: 'success',
-      text: `Acesso de ${staff.nome} removido do painel de pedidos.`,
+      text: `Acesso de ${staff.nome} removido do painel.`,
     });
   };
 
@@ -1099,7 +1192,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   }`}
                 >
                   <Users className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>Equipe / Pedidos ({staffList.length})</span>
+                  <span>Usuários / Acessos ({allPanelUsers.length})</span>
                 </button>
               </>
             )}
@@ -1886,7 +1979,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             </>
           )}
 
-          {/* TAB 3: ORDER STAFF MANAGEMENT (Admin only) */}
+          {/* TAB 3: PANEL USERS & ACCESS MANAGEMENT (Admin only) */}
           {role === 'admin' && activeTab === 'equipe' && (
             <div className="space-y-6">
               <div className="rounded-2xl border border-[#D81B60]/20 bg-[#FFF8FB] p-4 sm:p-5">
@@ -1896,10 +1989,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </div>
                   <div>
                     <h3 className="text-base font-bold text-[#3A150B]">
-                      Cadastrar Pessoa para o Painel de Pedidos
+                      Cadastrar Usuário para Acesso ao Painel
                     </h3>
                     <p className="mt-0.5 text-xs text-[#3A150B]/75">
-                      As pessoas cadastradas aqui entram pelo botão <strong>Admin</strong> no rodapé usando o e-mail e senha definidos abaixo. Elas acessam <strong>exclusivamente o painel de Pedidos / Notificações</strong> (sem acesso aos produtos ou à equipe).
+                      Cadastre novos usuários e escolha se terão acesso <strong>apenas aos Pedidos</strong> ou acesso <strong>completo como Administrador</strong>. O login é feito pelo botão <strong>Admin</strong> no rodapé do site.
                     </p>
                   </div>
                 </div>
@@ -1907,15 +2000,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
               {!user.emailVerified ? (
                 <div className="rounded-2xl border border-[#3A150B]/10 bg-[#FFF8FB] p-8 text-center text-sm text-[#3A150B]/75">
-                  Verifique seu e-mail de administrador acima para cadastrar e gerenciar pessoas da equipe.
+                  Verifique seu e-mail de administrador acima para cadastrar e gerenciar usuários do painel.
                 </div>
               ) : (
                 <>
                   <form onSubmit={handleCreateStaff} className="space-y-4 rounded-2xl border border-[#3A150B]/10 bg-[#FFFDFD] p-5">
-                    <div className="grid gap-4 sm:grid-cols-3">
+                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                       <div>
                         <label htmlFor="staff-nome" className="block text-xs font-semibold text-[#3A150B]">
-                          Nome da pessoa
+                          Nome do usuário
                         </label>
                         <input
                           id="staff-nome"
@@ -1938,7 +2031,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           value={staffEmail}
                           onChange={(e) => setStaffEmail(e.target.value)}
                           maxLength={160}
-                          placeholder="atendente@exemplo.com"
+                          placeholder="usuario@exemplo.com"
                           className="mt-1 w-full rounded-xl border border-[#3A150B]/15 bg-white px-3 py-2.5 text-sm text-[#3A150B] focus:border-[#D81B60] focus:outline-none"
                         />
                       </div>
@@ -1966,6 +2059,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           </button>
                         </div>
                       </div>
+
+                      <div>
+                        <label htmlFor="staff-role" className="block text-xs font-semibold text-[#3A150B]">
+                          Nível de acesso ao painel
+                        </label>
+                        <select
+                          id="staff-role"
+                          value={staffRole}
+                          onChange={(e) => setStaffRole(e.target.value as 'atendente' | 'admin')}
+                          className="mt-1 w-full rounded-xl border border-[#3A150B]/15 bg-white px-3 py-2.5 text-sm text-[#3A150B] focus:border-[#D81B60] focus:outline-none"
+                        >
+                          <option value="atendente">Atendente (Apenas Pedidos)</option>
+                          <option value="admin">Administrador (Painel Completo)</option>
+                        </select>
+                      </div>
                     </div>
 
                     {staffMessage && (
@@ -1983,7 +2091,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                     <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                       <p className="text-[11px] text-[#3A150B]/65">
-                        A pessoa receberá um link de confirmação de e-mail no primeiro acesso para liberar a visualização dos pedidos.
+                        {staffRole === 'admin'
+                          ? 'Administrador acessa Pedidos, Gerenciar Produtos e Usuários. É necessário confirmar o e-mail no primeiro acesso.'
+                          : 'Atendente acessa apenas Pedidos e Notificações. É necessário confirmar o e-mail no primeiro acesso.'}
                       </p>
                       <button
                         type="submit"
@@ -1998,7 +2108,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         ) : (
                           <>
                             <UserPlus className="h-4 w-4" aria-hidden="true" />
-                            Cadastrar Atendente
+                            Cadastrar Usuário
                           </>
                         )}
                       </button>
@@ -2007,90 +2117,112 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                   <div className="border-t border-[#3A150B]/10 pt-5">
                     <h3 className="text-base font-bold text-[#3A150B]">
-                      Pessoas com Acesso aos Pedidos ({staffList.length})
+                      Usuários Cadastrados no Painel ({allPanelUsers.length})
                     </h3>
 
                     {isLoadingStaff ? (
                       <div className="mt-3 flex items-center gap-2 rounded-xl border border-[#3A150B]/10 bg-[#FFF8FB] p-6 text-sm text-[#3A150B]/70">
                         <Loader2 className="h-4 w-4 animate-spin text-[#D81B60]" aria-hidden="true" />
-                        <span>Carregando equipe...</span>
+                        <span>Carregando usuários...</span>
                       </div>
-                    ) : staffList.length === 0 ? (
+                    ) : allPanelUsers.length === 0 ? (
                       <p className="mt-3 rounded-xl border border-[#3A150B]/10 bg-[#FFF8FB] p-5 text-sm text-[#3A150B]/70">
-                        Nenhuma pessoa cadastrada ainda. Use o formulário acima para liberar acesso exclusivo ao campo de pedidos.
+                        Nenhum outro usuário cadastrado ainda. Use o formulário acima para liberar acesso ao painel.
                       </p>
                     ) : (
                       <ul className="mt-4 divide-y divide-[#3A150B]/10 rounded-xl border border-[#3A150B]/10 bg-[#FFFDFD]">
-                        {staffList.map((staff) => (
-                          <li
-                            key={staff.id}
-                            className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
-                          >
-                            <div className="min-w-0">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <p className="truncate text-sm font-bold text-[#3A150B]">
-                                  {staff.nome}
-                                </p>
-                                <span
-                                  className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                                    staff.ativo
-                                      ? 'bg-[#DCFCE7] text-[#15803D]'
-                                      : 'bg-[#E5E7EB] text-[#4B5563]'
-                                  }`}
-                                >
-                                  {staff.ativo ? 'Ativo' : 'Desativado'}
-                                </span>
-                              </div>
-                              <p className="truncate text-xs text-[#3A150B]/65">
-                                {staff.email} · Acesso apenas a Pedidos / Notificações
-                              </p>
-                            </div>
-
-                            <div className="flex flex-wrap items-center gap-2 shrink-0">
-                              <button
-                                type="button"
-                                disabled={togglingStaffId === staff.id}
-                                onClick={() => handleToggleStaffActive(staff)}
-                                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-60 ${
-                                  staff.ativo
-                                    ? 'border-[#D97706]/30 bg-[#FFFBEB] text-[#92400E] hover:bg-[#FEF3C7]'
-                                    : 'border-[#16A34A]/30 bg-[#F0FDF4] text-[#15803D] hover:bg-[#DCFCE7]'
-                                }`}
-                              >
-                                <Power className="h-3.5 w-3.5" aria-hidden="true" />
-                                {staff.ativo ? 'Desativar' : 'Reativar'}
-                              </button>
-
-                              {confirmDeleteStaffId === staff.id ? (
-                                <div className="flex items-center gap-1.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDeleteStaff(staff)}
-                                    className="min-h-[36px] rounded-lg bg-[#DC2626] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#B91C1C]"
+                        {allPanelUsers.map((staff) => {
+                          const rowKey = `${staff.role}:${staff.id}`;
+                          const isCurrentSelf = staff.id === user.uid;
+                          return (
+                            <li
+                              key={rowKey}
+                              className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+                            >
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <p className="truncate text-sm font-bold text-[#3A150B]">
+                                    {staff.nome}
+                                  </p>
+                                  <span
+                                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                                      staff.role === 'admin'
+                                        ? 'bg-[#FCEEF2] text-[#D81B60]'
+                                        : 'bg-[#EFF6FF] text-[#1D4ED8]'
+                                    }`}
                                   >
-                                    Confirmar
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setConfirmDeleteStaffId(null)}
-                                    className="min-h-[36px] rounded-lg border border-[#3A150B]/15 px-2.5 py-1.5 text-xs font-medium text-[#3A150B]"
+                                    {staff.role === 'admin' ? 'Administrador' : 'Atendente'}
+                                  </span>
+                                  <span
+                                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                                      staff.ativo
+                                        ? 'bg-[#DCFCE7] text-[#15803D]'
+                                        : 'bg-[#E5E7EB] text-[#4B5563]'
+                                    }`}
                                   >
-                                    Não
-                                  </button>
+                                    {staff.ativo ? 'Ativo' : 'Desativado'}
+                                  </span>
                                 </div>
+                                <p className="truncate text-xs text-[#3A150B]/65">
+                                  {staff.email} ·{' '}
+                                  {staff.role === 'admin'
+                                    ? 'Acesso completo (Pedidos, Produtos e Usuários)'
+                                    : 'Acesso apenas a Pedidos / Notificações'}
+                                </p>
+                              </div>
+
+                              {isCurrentSelf ? (
+                                <span className="text-xs font-semibold text-[#3A150B]/55">
+                                  Você (conectado)
+                                </span>
                               ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => setConfirmDeleteStaffId(staff.id)}
-                                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#EF4444]/25 bg-[#FEF2F2] px-3 py-1.5 text-xs font-semibold text-[#B91C1C] transition-colors hover:bg-[#FEE2E2]"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                                  Remover
-                                </button>
+                                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                  <button
+                                    type="button"
+                                    disabled={togglingStaffId === rowKey}
+                                    onClick={() => handleToggleStaffActive(staff)}
+                                    className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-60 ${
+                                      staff.ativo
+                                        ? 'border-[#D97706]/30 bg-[#FFFBEB] text-[#92400E] hover:bg-[#FEF3C7]'
+                                        : 'border-[#16A34A]/30 bg-[#F0FDF4] text-[#15803D] hover:bg-[#DCFCE7]'
+                                    }`}
+                                  >
+                                    <Power className="h-3.5 w-3.5" aria-hidden="true" />
+                                    {staff.ativo ? 'Desativar' : 'Reativar'}
+                                  </button>
+
+                                  {confirmDeleteStaffId === rowKey ? (
+                                    <div className="flex items-center gap-1.5">
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeleteStaff(staff)}
+                                        className="min-h-[36px] rounded-lg bg-[#DC2626] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#B91C1C]"
+                                      >
+                                        Confirmar
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setConfirmDeleteStaffId(null)}
+                                        className="min-h-[36px] rounded-lg border border-[#3A150B]/15 px-2.5 py-1.5 text-xs font-medium text-[#3A150B]"
+                                      >
+                                        Não
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmDeleteStaffId(rowKey)}
+                                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#EF4444]/25 bg-[#FEF2F2] px-3 py-1.5 text-xs font-semibold text-[#B91C1C] transition-colors hover:bg-[#FEE2E2]"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                      Remover
+                                    </button>
+                                  )}
+                                </div>
                               )}
-                            </div>
-                          </li>
-                        ))}
+                            </li>
+                          );
+                        })}
                       </ul>
                     )}
                   </div>

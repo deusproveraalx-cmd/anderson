@@ -48,6 +48,7 @@ export interface StaffUser {
   id: string;
   nome: string;
   email: string;
+  role: 'admin' | 'atendente';
   ativo: boolean;
   createdAtMs: number;
 }

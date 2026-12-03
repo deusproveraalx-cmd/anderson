@@ -7,68 +7,68 @@ interface PianoNoteEvent {
   leftHand?: number[];
 }
 
-// Soft solo piano arrangement of "Noite Feliz" (Silent Night) in C major
+// Soft, lightweight felt-piano arrangement of "Noite Feliz" (Silent Night) in C major
 const PIANO_SEQUENCE: PianoNoteEvent[] = [
-  { freq: 392.0, beats: 1.5, leftHand: [130.81, 196.0, 261.63] },
+  { freq: 392.0, beats: 1.5, leftHand: [130.81] },
   { freq: 440.0, beats: 0.5 },
-  { freq: 392.0, beats: 1.0, leftHand: [329.63] },
-  { freq: 329.63, beats: 3.0, leftHand: [130.81, 196.0, 261.63] },
+  { freq: 392.0, beats: 1.0 },
+  { freq: 329.63, beats: 3.0, leftHand: [196.0] },
 
-  { freq: 392.0, beats: 1.5, leftHand: [130.81, 196.0, 261.63] },
+  { freq: 392.0, beats: 1.5, leftHand: [130.81] },
   { freq: 440.0, beats: 0.5 },
-  { freq: 392.0, beats: 1.0, leftHand: [329.63] },
-  { freq: 329.63, beats: 3.0, leftHand: [130.81, 196.0, 261.63] },
+  { freq: 392.0, beats: 1.0 },
+  { freq: 329.63, beats: 3.0, leftHand: [196.0] },
 
-  { freq: 587.33, beats: 2.0, leftHand: [98.0, 196.0, 246.94] },
-  { freq: 587.33, beats: 1.0, leftHand: [293.66] },
-  { freq: 493.88, beats: 3.0, leftHand: [98.0, 196.0, 246.94] },
+  { freq: 587.33, beats: 2.0, leftHand: [196.0] },
+  { freq: 587.33, beats: 1.0 },
+  { freq: 493.88, beats: 3.0, leftHand: [146.83] },
 
-  { freq: 523.25, beats: 2.0, leftHand: [130.81, 196.0, 261.63] },
-  { freq: 523.25, beats: 1.0, leftHand: [329.63] },
-  { freq: 392.0, beats: 3.0, leftHand: [130.81, 196.0, 261.63] },
+  { freq: 523.25, beats: 2.0, leftHand: [130.81] },
+  { freq: 523.25, beats: 1.0 },
+  { freq: 392.0, beats: 3.0, leftHand: [196.0] },
 
-  { freq: 440.0, beats: 2.0, leftHand: [174.61, 220.0, 261.63] },
-  { freq: 440.0, beats: 1.0, leftHand: [349.23] },
-  { freq: 523.25, beats: 1.5, leftHand: [174.61, 220.0] },
+  { freq: 440.0, beats: 2.0, leftHand: [174.61] },
+  { freq: 440.0, beats: 1.0 },
+  { freq: 523.25, beats: 1.5, leftHand: [220.0] },
   { freq: 493.88, beats: 0.5 },
-  { freq: 440.0, beats: 1.0, leftHand: [261.63] },
+  { freq: 440.0, beats: 1.0 },
 
-  { freq: 392.0, beats: 1.5, leftHand: [130.81, 196.0, 261.63] },
+  { freq: 392.0, beats: 1.5, leftHand: [130.81] },
   { freq: 440.0, beats: 0.5 },
-  { freq: 392.0, beats: 1.0, leftHand: [329.63] },
-  { freq: 329.63, beats: 3.0, leftHand: [130.81, 196.0, 261.63] },
+  { freq: 392.0, beats: 1.0 },
+  { freq: 329.63, beats: 3.0, leftHand: [196.0] },
 
-  { freq: 440.0, beats: 2.0, leftHand: [174.61, 220.0, 261.63] },
-  { freq: 440.0, beats: 1.0, leftHand: [349.23] },
-  { freq: 523.25, beats: 1.5, leftHand: [174.61, 220.0] },
+  { freq: 440.0, beats: 2.0, leftHand: [174.61] },
+  { freq: 440.0, beats: 1.0 },
+  { freq: 523.25, beats: 1.5, leftHand: [220.0] },
   { freq: 493.88, beats: 0.5 },
-  { freq: 440.0, beats: 1.0, leftHand: [261.63] },
+  { freq: 440.0, beats: 1.0 },
 
-  { freq: 392.0, beats: 1.5, leftHand: [130.81, 196.0, 261.63] },
+  { freq: 392.0, beats: 1.5, leftHand: [130.81] },
   { freq: 440.0, beats: 0.5 },
-  { freq: 392.0, beats: 1.0, leftHand: [329.63] },
-  { freq: 329.63, beats: 3.0, leftHand: [130.81, 196.0, 261.63] },
+  { freq: 392.0, beats: 1.0 },
+  { freq: 329.63, beats: 3.0, leftHand: [196.0] },
 
-  { freq: 587.33, beats: 2.0, leftHand: [98.0, 196.0, 246.94] },
-  { freq: 587.33, beats: 1.0, leftHand: [293.66] },
-  { freq: 698.46, beats: 1.5, leftHand: [98.0, 174.61, 246.94] },
+  { freq: 587.33, beats: 2.0, leftHand: [196.0] },
+  { freq: 587.33, beats: 1.0 },
+  { freq: 698.46, beats: 1.5, leftHand: [174.61] },
   { freq: 587.33, beats: 0.5 },
-  { freq: 493.88, beats: 1.0, leftHand: [196.0] },
+  { freq: 493.88, beats: 1.0 },
 
-  { freq: 523.25, beats: 3.0, leftHand: [130.81, 196.0, 261.63] },
-  { freq: 659.25, beats: 3.0, leftHand: [130.81, 196.0, 329.63] },
+  { freq: 523.25, beats: 3.0, leftHand: [130.81] },
+  { freq: 659.25, beats: 3.0, leftHand: [196.0] },
 
-  { freq: 523.25, beats: 1.5, leftHand: [130.81, 196.0, 261.63] },
+  { freq: 523.25, beats: 1.5, leftHand: [130.81] },
   { freq: 392.0, beats: 0.5 },
   { freq: 329.63, beats: 1.0 },
-  { freq: 392.0, beats: 1.5, leftHand: [98.0, 174.61, 246.94] },
+  { freq: 392.0, beats: 1.5, leftHand: [196.0] },
   { freq: 349.23, beats: 0.5 },
   { freq: 293.66, beats: 1.0 },
 
-  { freq: 261.63, beats: 4.5, leftHand: [130.81, 196.0, 261.63] },
+  { freq: 261.63, beats: 4.5, leftHand: [130.81] },
 ];
 
-const BEAT_DURATION_SEC = 0.66;
+const BEAT_DURATION_SEC = 0.72;
 
 export const ChristmasMusicButton: React.FC = () => {
   const [isPlaying, setIsPlaying] = useState(false);
@@ -89,88 +89,57 @@ export const ChristmasMusicButton: React.FC = () => {
     if (masterGainRef.current && audioCtxRef.current) {
       const now = audioCtxRef.current.currentTime;
       masterGainRef.current.gain.cancelScheduledValues(now);
-      masterGainRef.current.gain.setTargetAtTime(0.0001, now, 0.12);
+      masterGainRef.current.gain.setTargetAtTime(0.0001, now, 0.14);
     }
   };
 
-  const playPianoNote = (
+  // Lightweight 2-node soft felt piano voice (routed through a single shared warm filter)
+  const playSoftPianoNote = (
     ctx: AudioContext,
     destination: AudioNode,
     freq: number,
-    delayOffsetSec: number,
     sustainSec: number,
-    velocity: number
+    velocity: number,
+    isBass = false
   ) => {
-    const start = ctx.currentTime + delayOffsetSec;
-    const releaseTail = Math.max(1.2, sustainSec + 0.85);
+    const start = ctx.currentTime;
+    const releaseTail = Math.min(2.2, Math.max(0.85, sustainSec + 0.55));
 
-    const stringFilter = ctx.createBiquadFilter();
-    stringFilter.type = 'lowpass';
-    stringFilter.frequency.setValueAtTime(Math.min(4800, freq * 7.5), start);
-    stringFilter.frequency.exponentialRampToValueAtTime(
-      Math.max(420, freq * 1.9),
-      start + Math.min(1.1, sustainSec * 0.8)
-    );
-
+    const osc = ctx.createOscillator();
     const voiceGain = ctx.createGain();
+
+    osc.type = isBass ? 'sine' : 'triangle';
+    osc.frequency.setValueAtTime(freq, start);
+
     voiceGain.gain.setValueAtTime(0.0001, start);
-    voiceGain.gain.linearRampToValueAtTime(velocity, start + 0.011);
-    voiceGain.gain.exponentialRampToValueAtTime(velocity * 0.42, start + 0.28);
+    voiceGain.gain.linearRampToValueAtTime(velocity, start + 0.025);
+    voiceGain.gain.exponentialRampToValueAtTime(velocity * 0.35, start + Math.min(0.45, releaseTail * 0.45));
     voiceGain.gain.exponentialRampToValueAtTime(0.0001, start + releaseTail);
 
-    const partials: Array<{ mult: number; amp: number; type: OscillatorType; detune: number }> = [
-      { mult: 1, amp: 0.62, type: 'triangle', detune: -1.5 },
-      { mult: 1, amp: 0.45, type: 'sine', detune: 1.5 },
-      { mult: 2, amp: 0.28, type: 'sine', detune: 0.8 },
-      { mult: 3, amp: 0.14, type: 'sine', detune: -0.6 },
-      { mult: 4, amp: 0.06, type: 'sine', detune: 0 },
-    ];
-
-    partials.forEach((p) => {
-      const osc = ctx.createOscillator();
-      const partialGain = ctx.createGain();
-      osc.type = p.type;
-      osc.frequency.setValueAtTime(freq * p.mult, start);
-      osc.detune.setValueAtTime(p.detune, start);
-
-      partialGain.gain.setValueAtTime(p.amp, start);
-      if (p.mult > 1) {
-        partialGain.gain.exponentialRampToValueAtTime(
-          0.01,
-          start + releaseTail / (p.mult * 0.85)
-        );
-      }
-
-      osc.connect(partialGain);
-      partialGain.connect(stringFilter);
-      osc.start(start);
-      osc.stop(start + releaseTail + 0.08);
-    });
-
-    stringFilter.connect(voiceGain);
+    osc.connect(voiceGain);
     voiceGain.connect(destination);
+
+    osc.onended = () => {
+      osc.disconnect();
+      voiceGain.disconnect();
+    };
+
+    osc.start(start);
+    osc.stop(start + releaseTail + 0.04);
   };
 
   const scheduleNextNote = () => {
     if (!isPlayingRef.current || !audioCtxRef.current || !masterGainRef.current) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
 
     const ctx = audioCtxRef.current;
     const note = PIANO_SEQUENCE[noteIndexRef.current];
     const durationSec = note.beats * BEAT_DURATION_SEC;
 
-    playPianoNote(ctx, masterGainRef.current, note.freq, 0, durationSec, 0.15);
+    playSoftPianoNote(ctx, masterGainRef.current, note.freq, durationSec, 0.085, false);
 
-    if (note.leftHand) {
-      note.leftHand.forEach((bassFreq, i) => {
-        playPianoNote(
-          ctx,
-          masterGainRef.current!,
-          bassFreq,
-          i * 0.035,
-          durationSec * 1.45,
-          0.075
-        );
-      });
+    if (note.leftHand && note.leftHand.length > 0) {
+      playSoftPianoNote(ctx, masterGainRef.current, note.leftHand[0], durationSec * 1.25, 0.045, true);
     }
 
     noteIndexRef.current = (noteIndexRef.current + 1) % PIANO_SEQUENCE.length;
@@ -189,22 +158,16 @@ export const ChristmasMusicButton: React.FC = () => {
     if (!audioCtxRef.current) {
       const ctx = new AudioCtx();
       const master = ctx.createGain();
-      master.gain.setValueAtTime(0.9, ctx.currentTime);
+      master.gain.setValueAtTime(0.65, ctx.currentTime);
 
-      const delay = ctx.createDelay(0.5);
-      delay.delayTime.setValueAtTime(0.11, ctx.currentTime);
-      const delayFeedback = ctx.createGain();
-      delayFeedback.gain.setValueAtTime(0.18, ctx.currentTime);
-      const wetFilter = ctx.createBiquadFilter();
-      wetFilter.type = 'lowpass';
-      wetFilter.frequency.setValueAtTime(1400, ctx.currentTime);
+      // Single shared warm felt-piano low-pass filter (avoids per-note filters & delay loops)
+      const warmFilter = ctx.createBiquadFilter();
+      warmFilter.type = 'lowpass';
+      warmFilter.frequency.setValueAtTime(1050, ctx.currentTime);
+      warmFilter.Q.setValueAtTime(0.45, ctx.currentTime);
 
-      master.connect(ctx.destination);
-      master.connect(delay);
-      delay.connect(wetFilter);
-      wetFilter.connect(delayFeedback);
-      delayFeedback.connect(delay);
-      wetFilter.connect(ctx.destination);
+      master.connect(warmFilter);
+      warmFilter.connect(ctx.destination);
 
       audioCtxRef.current = ctx;
       masterGainRef.current = master;
@@ -233,7 +196,7 @@ export const ChristmasMusicButton: React.FC = () => {
     if (masterGainRef.current) {
       const now = ctx.currentTime;
       masterGainRef.current.gain.cancelScheduledValues(now);
-      masterGainRef.current.gain.setTargetAtTime(0.9, now, 0.05);
+      masterGainRef.current.gain.setTargetAtTime(0.65, now, 0.08);
     }
 
     isPlayingRef.current = true;
@@ -242,14 +205,13 @@ export const ChristmasMusicButton: React.FC = () => {
     return true;
   };
 
-  // Attempt automatic playback on page load; if blocked by browser policy, start on first interaction anywhere
+  // Lazy start on first user interaction (zero AudioContext cost during page load) & pause when tab is hidden
   useEffect(() => {
     let unlocked = false;
 
     const removeUnlockListeners = () => {
       window.removeEventListener('pointerdown', handleFirstInteraction, true);
       window.removeEventListener('keydown', handleFirstInteraction, true);
-      window.removeEventListener('touchstart', handleFirstInteraction, true);
     };
 
     const handleFirstInteraction = async (event: Event) => {
@@ -257,26 +219,25 @@ export const ChristmasMusicButton: React.FC = () => {
       if (buttonRef.current && event.target instanceof Node && buttonRef.current.contains(event.target)) {
         return;
       }
-      const started = await startAudioLoop();
-      if (started) {
-        unlocked = true;
-        removeUnlockListeners();
+      unlocked = true;
+      removeUnlockListeners();
+      await startAudioLoop();
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.hidden && isPlayingRef.current) {
+        stopAudioLoop();
+        setIsPlaying(false);
       }
     };
 
-    (async () => {
-      const startedImmediately = await startAudioLoop();
-      if (startedImmediately) {
-        unlocked = true;
-      } else {
-        window.addEventListener('pointerdown', handleFirstInteraction, { capture: true, passive: true });
-        window.addEventListener('keydown', handleFirstInteraction, { capture: true, passive: true });
-        window.addEventListener('touchstart', handleFirstInteraction, { capture: true, passive: true });
-      }
-    })();
+    window.addEventListener('pointerdown', handleFirstInteraction, { capture: true, passive: true });
+    window.addEventListener('keydown', handleFirstInteraction, { capture: true, passive: true });
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
       removeUnlockListeners();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       stopAudioLoop();
       if (audioCtxRef.current) {
         audioCtxRef.current.close().catch(() => {});

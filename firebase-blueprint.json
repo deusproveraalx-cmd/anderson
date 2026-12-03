@@ -145,9 +145,14 @@
     },
     "AdminUser": {
       "title": "AdminUser",
-      "description": "Registro de administrador autorizado a gerenciar o catálogo, equipe e os pedidos.",
+      "description": "Registro de administrador cadastrado para ter acesso completo ao painel (pedidos, catálogo e usuários).",
       "type": "object",
       "properties": {
+        "nome": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
         "email": {
           "type": "string",
           "format": "email",
@@ -157,12 +162,24 @@
           "type": "string",
           "enum": ["admin"]
         },
+        "ativo": {
+          "type": "boolean"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
         "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
           "type": "string",
           "format": "date-time"
         }
       },
-      "required": ["email", "role", "createdAt"]
+      "required": ["nome", "email", "role", "ativo", "createdBy", "createdAt", "updatedAt"]
     },
     "Atendente": {
       "title": "Atendente",

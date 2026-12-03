@@ -152,7 +152,7 @@ export default function App() {
 
       try {
         const adminSnap = await getDoc(doc(db, 'admins', user.uid));
-        if (adminSnap.exists()) {
+        if (adminSnap.exists() && adminSnap.data()?.ativo !== false) {
           resolvedRole = 'admin';
         }
       } catch {
