@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { X, Lock, Mail, Eye, EyeOff, Loader2 } from 'lucide-react';
-import { signInWithEmailAndPassword } from 'firebase/auth';
+import { X, Lock, Mail, Eye, EyeOff, Loader2, KeyRound } from 'lucide-react';
+import { signInWithEmailAndPassword, sendPasswordResetEmail } from 'firebase/auth';
 import { auth } from '../firebase';
 
 interface AdminLoginModalProps {
@@ -18,7 +18,9 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [isSendingReset, setIsSendingReset] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [resetSuccessMsg, setResetSuccessMsg] = useState('');
 
   if (!isOpen) return null;
 
@@ -47,6 +49,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
+    setResetSuccessMsg('');
 
     if (!email.trim() || !password) {
       setErrorMsg('Preencha o e-mail e a senha de acesso.');
@@ -64,6 +67,39 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
       setErrorMsg(mapAuthError(err));
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handlePasswordReset = async () => {
+    setErrorMsg('');
+    setResetSuccessMsg('');
+
+    const targetEmail = email.trim();
+    if (!targetEmail || !targetEmail.includes('@')) {
+      setErrorMsg('Informe seu e-mail acima para receber o link de definição/redefinição de senha.');
+      return;
+    }
+
+    setIsSendingReset(true);
+    try {
+      await sendPasswordResetEmail(auth, targetEmail);
+      setResetSuccessMsg(
+        `Link de redefinição enviado para ${targetEmail}. Confira sua caixa de entrada e spam.`
+      );
+    } catch (err) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code: string }).code)
+          : '';
+      if (code === 'auth/user-not-found') {
+        setErrorMsg(
+          'Este e-mail ainda não está cadastrado no Firebase Authentication. Crie o usuário no Console do Firebase em Authentication → Users.'
+        );
+      } else {
+        setErrorMsg(mapAuthError(err));
+      }
+    } finally {
+      setIsSendingReset(false);
     }
   };
 
@@ -122,9 +158,20 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
           </div>
 
           <div>
-            <label htmlFor="admin-password" className="block text-xs font-semibold text-[#3A150B]">
-              Senha
-            </label>
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="admin-password" className="block text-xs font-semibold text-[#3A150B]">
+                Senha
+              </label>
+              <button
+                type="button"
+                onClick={handlePasswordReset}
+                disabled={isSendingReset || isLoading}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#D81B60] hover:underline disabled:opacity-50"
+              >
+                <KeyRound className="h-3 w-3" aria-hidden="true" />
+                {isSendingReset ? 'Enviando link...' : 'Redefinir senha por e-mail'}
+              </button>
+            </div>
             <div className="relative mt-1">
               <Lock
                 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#3A150B]/45"
@@ -156,6 +203,15 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
               className="rounded-xl border border-[#EF4444]/25 bg-[#FEF2F2] px-3.5 py-2.5 text-xs font-medium text-[#B91C1C]"
             >
               {errorMsg}
+            </p>
+          )}
+
+          {resetSuccessMsg && (
+            <p
+              role="status"
+              className="rounded-xl border border-[#16A34A]/25 bg-[#F0FDF4] px-3.5 py-2.5 text-xs font-medium text-[#15803D]"
+            >
+              {resetSuccessMsg}
             </p>
           )}
 

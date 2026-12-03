@@ -27,6 +27,7 @@ import {
   Eye,
   EyeOff,
   Power,
+  KeyRound,
 } from 'lucide-react';
 import {
   User,
@@ -34,6 +35,9 @@ import {
   sendEmailVerification,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
+  EmailAuthProvider,
+  reauthenticateWithCredential,
+  updatePassword,
 } from 'firebase/auth';
 import {
   collection,
@@ -198,6 +202,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [staffMessage, setStaffMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [togglingStaffId, setTogglingStaffId] = useState<string | null>(null);
   const [confirmDeleteStaffId, setConfirmDeleteStaffId] = useState<string | null>(null);
+
+  // Self-service password change states (Admin & Atendente)
+  const [showChangePassword, setShowChangePassword] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [showCurrentPwd, setShowCurrentPwd] = useState(false);
+  const [showNewPwd, setShowNewPwd] = useState(false);
+  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
+  const [passwordChangeMessage, setPasswordChangeMessage] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const voiceAudioUrlRef = useRef<string | null>(null);
@@ -1099,6 +1116,94 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
   };
 
+  const handleChangeOwnPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPasswordChangeMessage(null);
+
+    if (!user.email) {
+      setPasswordChangeMessage({
+        type: 'error',
+        text: 'Não foi possível identificar o e-mail da conta conectada.',
+      });
+      return;
+    }
+    if (!currentPassword) {
+      setPasswordChangeMessage({
+        type: 'error',
+        text: 'Informe sua senha atual para confirmar a alteração.',
+      });
+      return;
+    }
+    if (newPassword.length < 6) {
+      setPasswordChangeMessage({
+        type: 'error',
+        text: 'A nova senha deve ter pelo menos 6 caracteres.',
+      });
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setPasswordChangeMessage({
+        type: 'error',
+        text: 'A confirmação da nova senha não confere.',
+      });
+      return;
+    }
+    if (newPassword === currentPassword) {
+      setPasswordChangeMessage({
+        type: 'error',
+        text: 'Escolha uma nova senha diferente da senha atual.',
+      });
+      return;
+    }
+
+    setIsUpdatingPassword(true);
+    try {
+      const credential = EmailAuthProvider.credential(user.email, currentPassword);
+      await reauthenticateWithCredential(user, credential);
+      await updatePassword(user, newPassword);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+      setPasswordChangeMessage({
+        type: 'success',
+        text: 'Senha alterada com sucesso! Use a nova senha nos próximos acessos ao painel.',
+      });
+    } catch (err: unknown) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code: string }).code)
+          : '';
+      if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
+        setPasswordChangeMessage({
+          type: 'error',
+          text: 'A senha atual informada está incorreta.',
+        });
+      } else if (code === 'auth/weak-password') {
+        setPasswordChangeMessage({
+          type: 'error',
+          text: 'A nova senha é muito fraca. Escolha uma combinação mais segura.',
+        });
+      } else if (code === 'auth/requires-recent-login') {
+        setPasswordChangeMessage({
+          type: 'error',
+          text: 'Por segurança, saia e entre novamente no painel antes de alterar sua senha.',
+        });
+      } else if (code === 'auth/too-many-requests') {
+        setPasswordChangeMessage({
+          type: 'error',
+          text: 'Muitas tentativas seguidas. Aguarde alguns instantes e tente novamente.',
+        });
+      } else {
+        setPasswordChangeMessage({
+          type: 'error',
+          text: 'Não foi possível alterar a senha agora. Verifique sua conexão e tente novamente.',
+        });
+      }
+    } finally {
+      setIsUpdatingPassword(false);
+    }
+  };
+
   const approxKb = compressedBase64 ? Math.round((compressedBase64.length * 0.75) / 1024) : null;
 
   return (
@@ -1198,8 +1303,25 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             )}
           </nav>
 
-          {/* 3. Actions: Ver Loja (new tab) + Sair (Logout) */}
+          {/* 3. Actions: Alterar Senha + Ver Loja (new tab) + Sair (Logout) */}
           <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                setShowChangePassword((prev) => !prev);
+                setPasswordChangeMessage(null);
+              }}
+              aria-expanded={showChangePassword}
+              className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap ${
+                showChangePassword
+                  ? 'border-[#D81B60] bg-[#D81B60] text-white'
+                  : 'border-[#3A150B]/20 bg-white text-[#3A150B] hover:bg-[#FCEEF2]'
+              }`}
+            >
+              <KeyRound className={`h-4 w-4 ${showChangePassword ? 'text-white' : 'text-[#D81B60]'}`} aria-hidden="true" />
+              Alterar Senha
+            </button>
+
             <a
               href="/?vitrine=1"
               target="_blank"
@@ -1258,6 +1380,153 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </button>
               </div>
             </div>
+          )}
+
+          {/* Self-service Password Change Section */}
+          {showChangePassword && (
+            <section
+              aria-label="Alterar minha senha de acesso"
+              className="mb-6 rounded-2xl border border-[#D81B60]/25 bg-[#FFF8FB] p-4 sm:p-5"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FCEEF2] text-[#D81B60]">
+                    <KeyRound className="h-4 w-4" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <h2 className="text-sm font-bold text-[#3A150B] sm:text-base">
+                      Minha Senha de Acesso
+                    </h2>
+                    <p className="text-xs text-[#3A150B]/70">
+                      Atualize a senha da conta <strong>{user.email}</strong> com segurança.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowChangePassword(false);
+                    setPasswordChangeMessage(null);
+                  }}
+                  aria-label="Fechar alteração de senha"
+                  className="rounded-lg p-1.5 text-[#3A150B]/60 hover:bg-[#FCEEF2] hover:text-[#3A150B]"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+
+              <form onSubmit={handleChangeOwnPassword} className="mt-4 space-y-4">
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <div>
+                    <label htmlFor="own-current-password" className="block text-xs font-semibold text-[#3A150B]">
+                      Senha atual
+                    </label>
+                    <div className="relative mt-1">
+                      <input
+                        id="own-current-password"
+                        type={showCurrentPwd ? 'text' : 'password'}
+                        autoComplete="current-password"
+                        value={currentPassword}
+                        onChange={(e) => setCurrentPassword(e.target.value)}
+                        placeholder="••••••••"
+                        className="w-full rounded-xl border border-[#3A150B]/15 bg-white py-2.5 pl-3 pr-10 text-sm text-[#3A150B] focus:border-[#D81B60] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowCurrentPwd((v) => !v)}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-[#3A150B]/50 hover:text-[#3A150B]"
+                        aria-label={showCurrentPwd ? 'Ocultar senha atual' : 'Mostrar senha atual'}
+                      >
+                        {showCurrentPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="own-new-password" className="block text-xs font-semibold text-[#3A150B]">
+                      Nova senha (mín. 6 caracteres)
+                    </label>
+                    <div className="relative mt-1">
+                      <input
+                        id="own-new-password"
+                        type={showNewPwd ? 'text' : 'password'}
+                        autoComplete="new-password"
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        placeholder="Nova senha"
+                        className="w-full rounded-xl border border-[#3A150B]/15 bg-white py-2.5 pl-3 pr-10 text-sm text-[#3A150B] focus:border-[#D81B60] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowNewPwd((v) => !v)}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-[#3A150B]/50 hover:text-[#3A150B]"
+                        aria-label={showNewPwd ? 'Ocultar nova senha' : 'Mostrar nova senha'}
+                      >
+                        {showNewPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="own-confirm-password" className="block text-xs font-semibold text-[#3A150B]">
+                      Confirmar nova senha
+                    </label>
+                    <input
+                      id="own-confirm-password"
+                      type={showNewPwd ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      value={confirmNewPassword}
+                      onChange={(e) => setConfirmNewPassword(e.target.value)}
+                      placeholder="Repita a nova senha"
+                      className="mt-1 w-full rounded-xl border border-[#3A150B]/15 bg-white px-3 py-2.5 text-sm text-[#3A150B] focus:border-[#D81B60] focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                {passwordChangeMessage && (
+                  <p
+                    role="status"
+                    className={`rounded-xl px-3.5 py-2.5 text-xs font-medium ${
+                      passwordChangeMessage.type === 'success'
+                        ? 'border border-[#16A34A]/25 bg-[#F0FDF4] text-[#15803D]'
+                        : 'border border-[#EF4444]/25 bg-[#FEF2F2] text-[#B91C1C]'
+                    }`}
+                  >
+                    {passwordChangeMessage.text}
+                  </p>
+                )}
+
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowChangePassword(false);
+                      setPasswordChangeMessage(null);
+                    }}
+                    className="min-h-[40px] rounded-xl border border-[#3A150B]/15 bg-white px-4 py-2 text-xs font-semibold text-[#3A150B] hover:bg-[#FCEEF2]"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isUpdatingPassword}
+                    className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-xl bg-[#D81B60] px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#AD1457] disabled:cursor-not-allowed disabled:opacity-65"
+                  >
+                    {isUpdatingPassword ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                        Atualizando...
+                      </>
+                    ) : (
+                      <>
+                        <Check className="h-4 w-4" aria-hidden="true" />
+                        Salvar Nova Senha
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            </section>
           )}
 
           {/* TAB 1: REAL-TIME ORDERS PANEL */}
