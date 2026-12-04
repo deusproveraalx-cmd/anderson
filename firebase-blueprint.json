@@ -100,7 +100,8 @@
           "type": "number"
         },
         "taxaEntrega": {
-          "type": "number"
+          "type": "number",
+          "description": "Taxa de entrega (sempre 0 — entrega gratuita)."
         },
         "total": {
           "type": "number"

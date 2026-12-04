@@ -92,7 +92,7 @@ export const ThermalReceipt: React.FC<ThermalReceiptProps> = ({ order }) => {
         </div>
         <div className="flex justify-between">
           <span>
-            {order.modoEntrega === 'entrega' ? 'Taxa de entrega:' : 'Retirada:'}
+            {order.modoEntrega === 'entrega' ? 'Entrega:' : 'Retirada:'}
           </span>
           <span>
             {order.taxaEntrega === 0 ? 'Grátis' : formatBRL(order.taxaEntrega)}

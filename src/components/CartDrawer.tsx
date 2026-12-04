@@ -46,8 +46,6 @@ interface ConfirmedOrder {
   whatsappHref: string;
 }
 
-const DELIVERY_FEE = 12.0;
-
 export function formatBRL(value: number): string {
   return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
@@ -78,8 +76,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   if (!isOpen) return null;
 
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const deliveryCost = items.length > 0 && deliveryMode === 'entrega' ? DELIVERY_FEE : 0;
-  const total = subtotal + deliveryCost;
+  const total = subtotal;
 
   const buildWhatsappHref = (orderNum?: string) => {
     const lines = [
@@ -94,7 +91,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       '',
       `Subtotal: ${formatBRL(subtotal)}`,
       deliveryMode === 'entrega'
-        ? `Entrega: ${formatBRL(deliveryCost)}${address ? `\nEndereço: ${address}` : ''}`
+        ? `Entrega: Grátis${address ? `\nEndereço: ${address}` : ''}`
         : 'Modo: Retirada no ponto de atendimento do dia',
       `*Total: ${formatBRL(total)}*`,
       `Pagamento: ${paymentMethod}`,
@@ -158,7 +155,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       formaPagamento: paymentMethod,
       itens: sanitizedItems,
       subtotal: Number(subtotal.toFixed(2)),
-      taxaEntrega: Number(deliveryCost.toFixed(2)),
+      taxaEntrega: 0,
       total: Number(total.toFixed(2)),
       status: 'novo',
       createdAt: serverTimestamp(),
@@ -368,7 +365,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                         : 'text-[#3A1810]/70 hover:text-[#260E09]'
                     }`}
                   >
-                    Entrega ({formatBRL(DELIVERY_FEE)})
+                    Entrega (Grátis)
                   </button>
                   <button
                     type="button"
@@ -490,7 +487,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               </div>
               <div className="flex justify-between text-[#3A1810]/75">
                 <span>{deliveryMode === 'entrega' ? 'Entrega rápida' : 'Retirada no ponto'}</span>
-                <span className="tabular-nums">{deliveryCost === 0 ? 'Grátis' : formatBRL(deliveryCost)}</span>
+                <span className="font-medium text-[#15803D]">Grátis</span>
               </div>
               <div className="flex justify-between border-t border-[#3A1810]/10 pt-2 text-base font-bold text-[#260E09]">
                 <span>Total</span>

@@ -187,13 +187,14 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(produtoId);
     }
 
-    // Customer orders: validated public creation, admin & active order-operators read/update, admin-only delete
+    // Customer orders: validated public creation (zero delivery fee), admin & active order-operators read/update, admin-only delete
     match /pedidos/{pedidoId} {
       allow get: if (isAdmin() || isOrderOperator()) && isValidId(pedidoId);
       allow list: if isAdmin() || isOrderOperator();
 
       allow create: if isValidId(pedidoId)
         && isValidPedido(incoming())
+        && incoming().taxaEntrega == 0
         && incoming().status == 'novo'
         && !('autoPrintedAt' in incoming())
         && incoming().createdAt == request.time

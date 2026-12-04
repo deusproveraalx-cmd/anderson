@@ -1912,7 +1912,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               <span>
                                 Subtotal: {formatBRL(order.subtotal)} ·{' '}
                                 {order.taxaEntrega === 0
-                                  ? 'Retirada Grátis'
+                                  ? order.modoEntrega === 'entrega'
+                                    ? 'Entrega Grátis'
+                                    : 'Retirada Grátis'
                                   : `Entrega: ${formatBRL(order.taxaEntrega)}`}
                               </span>
                             </div>
