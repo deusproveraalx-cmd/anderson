@@ -125,7 +125,7 @@ service cloud.firestore {
         && (data.taxaEntrega is int || data.taxaEntrega is float) && data.taxaEntrega >= 0 && data.taxaEntrega <= 5000
         && (data.total is int || data.total is float) && data.total > 0 && data.total <= 250000
         && isValidOptionalString(data, 'observacoes', 500)
-        && data.status in ['novo', 'em_preparo', 'concluido']
+        && data.status in ['novo', 'em_preparo', 'concluido', 'cancelado']
         && (!('autoPrintedAt' in data) || data.autoPrintedAt is timestamp)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -199,9 +199,10 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
-      allow update: if (isAdmin() || isOrderOperator())
+      allow update: if isVerifiedUser()
         && isValidId(pedidoId)
         && isValidPedido(incoming())
+        && (isAdmin() || (isOrderOperator() && !(existing().status in ['concluido', 'cancelado'])))
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'autoPrintedAt', 'updatedAt'])

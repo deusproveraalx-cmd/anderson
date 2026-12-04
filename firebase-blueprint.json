@@ -111,7 +111,7 @@
         },
         "status": {
           "type": "string",
-          "enum": ["novo", "em_preparo", "concluido"]
+          "enum": ["novo", "em_preparo", "concluido", "cancelado"]
         },
         "autoPrintedAt": {
           "type": "string",

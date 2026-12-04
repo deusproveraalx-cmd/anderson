@@ -28,6 +28,7 @@ import {
   EyeOff,
   Power,
   KeyRound,
+  XCircle,
 } from 'lucide-react';
 import {
   User,
@@ -146,9 +147,11 @@ function buildCustomerWhatsappHref(order: Order): string {
   const statusText =
     order.status === 'concluido'
       ? 'está pronto / concluído!'
-      : order.status === 'em_preparo'
-        ? 'já está em preparo com muito carinho!'
-        : 'foi recebido e confirmado!';
+      : order.status === 'cancelado'
+        ? 'foi cancelado. Caso tenha alguma dúvida, estamos à disposição por aqui.'
+        : order.status === 'em_preparo'
+          ? 'já está em preparo com muito carinho!'
+          : 'foi recebido e confirmado!';
 
   const message = `Olá, *${order.clienteNome}*! Aqui é da *Delícia da Esther — Bolos e Doces*. Seu pedido *#${order.numeroPedido}* (no valor de ${formatBRL(order.total)}) ${statusText}`;
 
@@ -187,6 +190,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [orderFilter, setOrderFilter] = useState<OrderFilter>('todos');
   const [autoPrintEnabled, setAutoPrintEnabled] = useState(false);
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
+  const [deletingOrderId, setDeletingOrderId] = useState<string | null>(null);
+  const [confirmCancelOrderId, setConfirmCancelOrderId] = useState<string | null>(null);
+  const [confirmDeleteOrderId, setConfirmDeleteOrderId] = useState<string | null>(null);
   const [orderActionMessage, setOrderActionMessage] = useState<string | null>(null);
 
   // Panel users (Atendentes & Admins) management states (Admin only)
@@ -398,7 +404,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           const data = docSnap.data();
           const rawStatus = String(data.status || 'novo');
           const status: OrderStatus =
-            rawStatus === 'em_preparo' || rawStatus === 'concluido' ? rawStatus : 'novo';
+            rawStatus === 'em_preparo' || rawStatus === 'concluido' || rawStatus === 'cancelado'
+              ? rawStatus
+              : 'novo';
 
           const rawItens = Array.isArray(data.itens) ? data.itens : [];
           const itens: OrderItem[] = rawItens.map((item: Record<string, unknown>) => ({
@@ -680,10 +688,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         status: nextStatus,
         updatedAt: serverTimestamp(),
       });
+      setConfirmCancelOrderId(null);
       setOrderActionMessage(
         nextStatus === 'concluido'
           ? `Pedido #${order.numeroPedido} marcado como concluído!`
-          : `Pedido #${order.numeroPedido} movido para em preparo.`
+          : nextStatus === 'cancelado'
+            ? `Pedido #${order.numeroPedido} foi cancelado.`
+            : `Pedido #${order.numeroPedido} movido para em preparo.`
       );
     } catch (err) {
       try {
@@ -693,6 +704,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       }
     } finally {
       setUpdatingOrderId(null);
+    }
+  };
+
+  const handleDeleteOrder = async (order: Order) => {
+    if (role !== 'admin') return;
+    setDeletingOrderId(order.id);
+    setOrderActionMessage(null);
+    try {
+      await deleteDoc(doc(db, 'pedidos', order.id));
+      setConfirmDeleteOrderId(null);
+      setConfirmCancelOrderId(null);
+      setOrderActionMessage(`Pedido #${order.numeroPedido} excluído do painel.`);
+    } catch (err) {
+      try {
+        handleFirestoreError(err, OperationType.DELETE, `pedidos/${order.id}`);
+      } catch (wrapped) {
+        setFatalError(wrapped as Error);
+      }
+    } finally {
+      setDeletingOrderId(null);
     }
   };
 
@@ -1647,6 +1678,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         id: 'concluido',
                         label: `Concluídos (${orders.filter((o) => o.status === 'concluido').length})`,
                       },
+                      {
+                        id: 'cancelado',
+                        label: `Cancelados (${orders.filter((o) => o.status === 'cancelado').length})`,
+                      },
                     ] as { id: OrderFilter; label: string }[]
                   ).map((tab) => (
                     <button
@@ -1728,6 +1763,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     const isNew = order.status === 'novo';
                     const isPreparing = order.status === 'em_preparo';
                     const isCompleted = order.status === 'concluido';
+                    const isCancelled = order.status === 'cancelado';
                     const formattedDate = new Date(order.createdAtMs).toLocaleString('pt-BR', {
                       dateStyle: 'short',
                       timeStyle: 'short',
@@ -1741,7 +1777,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             ? 'border-2 border-[#DC2626]/55 bg-[#FFFBFB] shadow-md'
                             : isPreparing
                               ? 'border-[#D97706]/40 bg-[#FFFDF7] shadow-sm'
-                              : 'border-[#3A150B]/15 bg-white shadow-sm'
+                              : isCancelled
+                                ? 'border-[#9CA3AF]/40 bg-[#F9FAFB] opacity-85'
+                                : 'border-[#3A150B]/15 bg-white shadow-sm'
                         }`}
                       >
                         {/* Order Header */}
@@ -1756,7 +1794,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   ? 'bg-[#DC2626] text-white'
                                   : isPreparing
                                     ? 'bg-[#FEF3C7] text-[#92400E]'
-                                    : 'bg-[#DCFCE7] text-[#15803D]'
+                                    : isCancelled
+                                      ? 'bg-[#FEE2E2] text-[#991B1B]'
+                                      : 'bg-[#DCFCE7] text-[#15803D]'
                               }`}
                             >
                               {isNew ? (
@@ -1768,6 +1808,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 <>
                                   <Clock className="h-3 w-3" aria-hidden="true" />
                                   Em preparo
+                                </>
+                              ) : isCancelled ? (
+                                <>
+                                  <XCircle className="h-3 w-3" aria-hidden="true" />
+                                  Cancelado
                                 </>
                               ) : (
                                 <>
@@ -1885,20 +1930,98 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             Imprimir Cupom
                           </button>
 
-                          {!isCompleted && (
-                            <button
-                              type="button"
-                              disabled={updatingOrderId === order.id}
-                              onClick={() => handleUpdateOrderStatus(order, 'concluido')}
-                              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#D81B60] px-4 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#AD1457] disabled:opacity-60"
-                            >
-                              {updatingOrderId === order.id ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                          {!isCompleted && !isCancelled && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={updatingOrderId === order.id || deletingOrderId === order.id}
+                                onClick={() => handleUpdateOrderStatus(order, 'concluido')}
+                                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#D81B60] px-4 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#AD1457] disabled:opacity-60"
+                              >
+                                {updatingOrderId === order.id ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                                ) : (
+                                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                )}
+                                Concluir Pedido
+                              </button>
+
+                              {confirmCancelOrderId === order.id ? (
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    disabled={updatingOrderId === order.id}
+                                    onClick={() => handleUpdateOrderStatus(order, 'cancelado')}
+                                    className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-[#D97706] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#B45309] disabled:opacity-60"
+                                  >
+                                    {updatingOrderId === order.id ? (
+                                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                                    ) : (
+                                      'Confirmar cancelamento'
+                                    )}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmCancelOrderId(null)}
+                                    className="min-h-[38px] rounded-xl border border-[#3A150B]/20 bg-white px-3 py-1.5 text-xs font-semibold text-[#3A150B]"
+                                  >
+                                    Não
+                                  </button>
+                                </div>
                               ) : (
-                                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                <button
+                                  type="button"
+                                  disabled={updatingOrderId === order.id || deletingOrderId === order.id}
+                                  onClick={() => {
+                                    setConfirmDeleteOrderId(null);
+                                    setConfirmCancelOrderId(order.id);
+                                  }}
+                                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#D97706]/35 bg-[#FFFBEB] px-4 py-1.5 text-xs font-bold text-[#92400E] transition-colors hover:bg-[#FEF3C7] disabled:opacity-60"
+                                >
+                                  <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                                  Cancelar Pedido
+                                </button>
                               )}
-                              Concluir Pedido
-                            </button>
+                            </>
+                          )}
+
+                          {role === 'admin' && (
+                            confirmDeleteOrderId === order.id ? (
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={deletingOrderId === order.id}
+                                  onClick={() => handleDeleteOrder(order)}
+                                  className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-[#DC2626] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#B91C1C] disabled:opacity-60"
+                                >
+                                  {deletingOrderId === order.id ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                                  ) : (
+                                    'Confirmar exclusão'
+                                  )}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteOrderId(null)}
+                                  className="min-h-[38px] rounded-xl border border-[#3A150B]/20 bg-white px-3 py-1.5 text-xs font-semibold text-[#3A150B]"
+                                >
+                                  Não
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={deletingOrderId === order.id || updatingOrderId === order.id}
+                                onClick={() => {
+                                  setConfirmCancelOrderId(null);
+                                  setConfirmDeleteOrderId(order.id);
+                                }}
+                                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#EF4444]/30 bg-[#FEF2F2] px-4 py-1.5 text-xs font-bold text-[#B91C1C] transition-colors hover:bg-[#FEE2E2] disabled:opacity-60"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                Excluir
+                              </button>
+                            )
                           )}
 
                           <a

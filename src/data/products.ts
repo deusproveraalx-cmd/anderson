@@ -14,7 +14,7 @@ export interface Product {
   featuredNote?: string;
 }
 
-export type OrderStatus = 'novo' | 'em_preparo' | 'concluido';
+export type OrderStatus = 'novo' | 'em_preparo' | 'concluido' | 'cancelado';
 
 export interface OrderItem {
   nome: string;
